@@ -4204,11 +4204,10 @@ function getWinsNeeded(pokemonName, stage) {
 
     // Siege [S1→S2, S2→S3, Entwicklung nach S3]
     let wins;
-    if (categoryJump >= 2) wins = [1, 2, 4];      // überspringt eine Kategorie, z. B. Evoli, Karpador: 7 Siege
-    else if (ownKat === 1) wins = [1, 1, 2];      // Kat 1 → 2: 4 Siege
-    else if (ownKat === 2) wins = [1, 2, 2];      // Kat 2 → 3: 5 Siege
-    else if (nextKats.length) wins = [2, 2, 2];   // Kat 3/4 mit Entwicklung (Rihorn, Onix): 6 Siege
-    else wins = [2, 3, 2];                        // Kat 3 und 4 ohne Entwicklung: 2 + 3 Siege bis S3
+    if (categoryJump >= 2) wins = [1, 2, 3];      // überspringt eine Kategorie, z. B. Evoli, Karpador: 6 Siege
+    else if (nextKats.length) wins = ownKat === 1 ? [1, 1, 1] : [1, 1, 2]; // entwickelt sich weiter: Kat 1 = 3 Siege, ab Kat 2 = 4 Siege (z. B. Rihorn, Onix)
+    else if (ownKat >= 3) wins = [2, 2];          // Kat 3 und 4 ohne weitere Entwicklung (z. B. Glurak, Entei): 4 Siege bis S3
+    else wins = ownKat === 1 ? [1, 1, 1] : [1, 1, 2];
 
     return wins[stage - 1] ?? 2;
 }
