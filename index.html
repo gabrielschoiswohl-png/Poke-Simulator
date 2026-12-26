@@ -345,6 +345,19 @@
             25% { transform: translateX(-8px) rotate(-3deg); }
             75% { transform: translateX(8px) rotate(3deg); }
         }
+        /* Handy-Ansicht (iPhone): kompaktes Dock unten, nichts überlappt die Spielerkarten */
+        @media (max-width: 600px) {
+            body { padding-bottom: 190px; margin: 6px; }
+            .footer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+            .footer button { padding: 11px !important; font-size: 14px; }
+            .battle-start-bar { bottom: calc(60px + env(safe-area-inset-bottom)); width: calc(100% - 20px); gap: 8px; }
+            .battle-start-bar button { padding: 9px 8px; font-size: 14px; border-radius: 26px; gap: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
+            .start-icon { height: 36px; margin: -8px 0; }
+            #swapOpenBtn { bottom: calc(122px + env(safe-area-inset-bottom)) !important; right: 6px !important; }
+            #liveBtn { bottom: calc(156px + env(safe-area-inset-bottom)) !important; right: 6px !important; }
+            .grid { padding: 4px; gap: 10px; }
+            .player-col { max-width: none; }
+        }
     </style> 
 </head> 
 <body> 
