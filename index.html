@@ -3178,8 +3178,8 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
     }
     // Leerlauf am Anzeige-Gerät: wechselnde Pokémon-Artworks (offizielle Artworks aus den PokeAPI-Sprites)
     // Eigene Artworks (z. B. Mystery Dungeon): Datei in den Ordner images/artworks legen und hier den Dateinamen eintragen
-    const VIEWER_ARTWORKS = ['mystery-dungeon-1.png'];
-    let viewerArtTimer = null, viewerArtFlip = false, viewerArtCount = 0;
+    const VIEWER_ARTWORKS = ['mystery-dungeon-1.jpg', 'mystery-dungeon-2.jpg', 'mystery-dungeon-3.jpg', 'mystery-dungeon-4.jpg', 'mystery-dungeon-5.jpg', 'mystery-dungeon-6.jpg', 'mystery-dungeon-7.jpg', 'mystery-dungeon-8.jpg', 'mystery-dungeon-9.jpg', 'mystery-dungeon-10.jpg', 'mystery-dungeon-11.jpg', 'mystery-dungeon-12.jpg', 'mystery-dungeon-13.jpg', 'mystery-dungeon-14.jpg', 'mystery-dungeon-15.jpg'];
+    let viewerArtTimer = null, viewerArtFlip = false, viewerArtCount = 0, viewerArtLastFile = '';
     const ART_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/';
     function preload(urls) { return Promise.all(urls.map(u => new Promise(res => { const im = new Image(); im.onload = () => res(true); im.onerror = () => res(false); im.src = u; }))).then(r => r.every(Boolean)); }
     function viewerSwap(layerHtml, cls, caption) {
@@ -3194,8 +3194,9 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
         // Sind eigene Artworks eingetragen, laufen nur diese (die Pokémon-Szenen sind der Ersatz, wenn die Liste leer ist)
         const useArtwork = VIEWER_ARTWORKS.length > 0;
         if (useArtwork && VIEWER_ARTWORKS.length === 1 && viewerArtCount > 1) return;
+        if (useArtwork) { const rest = VIEWER_ARTWORKS.filter(x => x !== viewerArtLastFile); var pickFile = rest.length ? rest[Math.floor(Math.random() * rest.length)] : VIEWER_ARTWORKS[0]; viewerArtLastFile = pickFile; }
         if (useArtwork) {
-            const f = 'images/artworks/' + VIEWER_ARTWORKS[Math.floor(Math.random() * VIEWER_ARTWORKS.length)];
+            const f = 'images/artworks/' + pickFile;
             preload([f]).then(ok => { if (ok) viewerSwap(`<div class="bg" style="background-image:url('${f}')"></div><img src="${f}">`, 'art', ''); else viewerArtCount++; });
             return;
         }
@@ -3210,7 +3211,7 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
         preload(urls).then(ok => { if (ok) viewerSwap(ourls.map((u, i) => `<img src="${u}" style="height:${sizes[i]}; max-width:36vw; margin:0 -3vw;">`).join(''), 'scene', pick[0] + ' · ' + pick[1] + ' · ' + pick[2]); });
     }
     function viewerArtActive(on) {
-        if (on && !viewerArtTimer) { viewerArtNext(); viewerArtTimer = setInterval(viewerArtNext, 7000); }
+        if (on && !viewerArtTimer) { viewerArtNext(); viewerArtTimer = setInterval(viewerArtNext, 10000); }
         else if (!on && viewerArtTimer) { clearInterval(viewerArtTimer); viewerArtTimer = null; }
     }
     function updateViewerSoundBtn() { const b = document.getElementById('viewerSoundBtn'); if (b) b.innerText = soundOn ? '🔊 Ton an diesem Gerät: AN' : '🔇 Ton an diesem Gerät: AUS (tippen zum Einschalten)'; }
