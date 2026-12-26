@@ -108,6 +108,15 @@
         body.viewer #fightView, body.viewer #vMirror { pointer-events:none; }
         body.viewer .fs-actions, body.viewer #victoryOverlay button, body.viewer #evoOverlay button, body.viewer #battleOverlay button[onclick*="closeBattle"], body.viewer #swapOpenBtn, body.viewer #liveBtn { display:none !important; }
         #battleOverlay.viewer-show { display:flex !important; }
+        #viewerDice { display:none; position:fixed; bottom:26px; left:50%; transform:translateX(-50%); z-index:3500; padding:12px 26px; border-radius:40px; background:rgba(0,0,0,.85); border:3px solid var(--side,#fff); color:white; font-size:24px; font-weight:bold; text-align:center; box-shadow:0 0 30px var(--side,#fff); animation:vdPulse 1s ease-in-out infinite alternate; pointer-events:none; }
+        #viewerDice small { display:block; font-size:15px; font-weight:normal; opacity:.85; }
+        @keyframes vdPulse { from { transform:translateX(-50%) scale(1); } to { transform:translateX(-50%) scale(1.06); } }
+        .fighter-slot.rolling { animation:rollGlow 0.9s ease-in-out infinite alternate; }
+        @keyframes rollGlow { from { box-shadow:0 0 0 2px var(--side,#fff), 0 0 18px var(--side,#fff); } to { box-shadow:0 0 0 4px var(--side,#fff), 0 0 60px var(--side,#fff); } }
+        #viewerArt { position:relative; width:min(78vw,68vh); height:min(78vw,68vh); }
+        #viewerArt img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity 1.2s ease; filter:drop-shadow(0 12px 30px rgba(0,0,0,.6)); }
+        #viewerArt img.on { opacity:1; }
+        #viewerName { font-size:30px; font-weight:bold; color:white; letter-spacing:2px; min-height:38px; }
         #battleOverlay { background: radial-gradient(ellipse at 20% 0%, rgba(52,152,219,0.18), transparent 55%), radial-gradient(ellipse at 80% 100%, rgba(231,76,60,0.18), transparent 55%), #0f0f12; }
         .setup-title { text-align: center; font-size: 13px; letter-spacing: 4px; text-transform: uppercase; color: #888; margin: 10px 0 18px; }
         .mode-pills { display: flex; justify-content: center; gap: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 30px; padding: 5px; width: fit-content; margin: 0 auto 28px; }
@@ -523,7 +532,8 @@
         <div id="liveViewInfo" style="margin-top:10px; font-size:14px;"></div>
     </div>
 </div>
-<div id="viewerScreen"><div style="font-size:42px;">📺</div><div id="viewerStatus">Verbinde ...</div><button id="viewerSoundBtn" onclick="event.stopPropagation(); toggleSound(); updateViewerSoundBtn();" style="margin-top:14px; padding:12px 20px; border:none; border-radius:10px; background:#2a2a33; color:white; font-size:16px;"></button></div>
+<div id="viewerDice"></div>
+<div id="viewerScreen"><div id="viewerArt"><img id="vArtA"><img id="vArtB"></div><div id="viewerName"></div><div id="viewerStatus" style="font-size:16px; opacity:.7;">Verbinde ...</div><button id="viewerSoundBtn" onclick="event.stopPropagation(); toggleSound(); updateViewerSoundBtn();" style="margin-top:14px; padding:12px 20px; border:none; border-radius:10px; background:#2a2a33; color:white; font-size:16px;"></button></div>
 <div id="vMirror"></div>
 <div id="swapMenu" style="display:none; position:fixed; inset:0; z-index:9400; background:rgba(0,0,0,.8); overflow:auto; padding:16px;">
     <div style="max-width:720px; margin:0 auto; background:#1b1b22; border-radius:14px; padding:16px; color:white;">
@@ -3079,8 +3089,27 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
             fvShown: document.getElementById('fightView').style.display !== 'none',
             turn: document.getElementById('turnIndicator').innerText,
             fv: document.getElementById('fightView').innerHTML,
-            vic: vic ? vic.outerHTML : '', evo: evo ? evo.outerHTML : ''
+            vic: vic ? vic.outerHTML : '', evo: evo ? evo.outerHTML : '',
+            dice: liveDiceInfo()
         });
+    }
+    // Wer würfelt gerade? (für die Hervorhebung am Anzeige-Gerät)
+    function liveSideLabel(side) {
+        try {
+            if (side === 2 && battleType === 'wild') return 'Wildes ' + activeP2.querySelector('input').value;
+            if (side === 2 && activeP2 && activeP2.dataset.trainerName) return activeP2.dataset.trainerName;
+            if (battleType === 'wild') return document.getElementById(wildPlayerId).querySelector('input').value;
+            const sel = document.getElementById(side === 1 ? 'p1Sel' : 'p2Sel');
+            return sel.options[sel.selectedIndex]?.text || ('Spieler ' + side);
+        } catch (e) { return 'Spieler ' + side; }
+    }
+    function liveDiceInfo() {
+        const dm = document.getElementById('diceModal');
+        if (!dm || getComputedStyle(dm).display === 'none') return null;
+        const phase = getComputedStyle(document.getElementById('counterSelection')).display !== 'none' ? 'Konter-Wurf'
+            : getComputedStyle(document.getElementById('hitSelection')).display !== 'none' ? 'Trefferwurf' : 'Schadenswurf';
+        const card = attackerSide === 1 ? activeP1 : activeP2;
+        return { side: attackerSide, who: liveSideLabel(attackerSide), mon: card ? card.querySelector('input').value : '', atk: document.getElementById('diceTitle').innerText, phase };
     }
     function liveWrap() {
         if (liveWrapped) return; liveWrapped = true;
@@ -3133,10 +3162,33 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
         livePeer.on('error', e => { document.getElementById('viewerStatus').innerText = 'Fehler: ' + (e.type || e) + ' (tippen zum Neuversuch)'; document.getElementById('viewerScreen').onclick = () => location.reload(); });
         livePeer.on('open', () => {
             const conn = livePeer.connect('pokesim-' + code, { reliable: true });
-            conn.on('open', () => { document.getElementById('viewerStatus').innerHTML = 'Verbunden<br><span style="font-size:15px;">Warte auf einen Kampf ... (einmal tippen, damit der Ton an ist)</span>'; });
+            conn.on('open', () => { document.getElementById('viewerStatus').innerHTML = 'Verbunden · warte auf einen Kampf'; viewerArtActive(true); });
             conn.on('data', liveReceive);
             conn.on('close', () => { document.getElementById('viewerStatus').innerText = 'Verbindung getrennt (tippen zum Neuversuch)'; document.getElementById('viewerScreen').onclick = () => location.reload(); });
         });
+    }
+    // Leerlauf am Anzeige-Gerät: wechselnde Pokémon-Artworks (offizielle Artworks aus den PokeAPI-Sprites)
+    let viewerArtTimer = null, viewerArtFlip = false, viewerArtLast = '';
+    function viewerArtNext() {
+        const names = Object.keys(pokemonDB).filter(n => /\/(\d+)\.png/.test(pokemonDB[n].icon) && n !== viewerArtLast);
+        const n = names[Math.floor(Math.random() * names.length)]; viewerArtLast = n;
+        const id = pokemonDB[n].icon.match(/\/(\d+)\.png/)[1];
+        const url = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/' + id + '.png';
+        const next = document.getElementById(viewerArtFlip ? 'vArtA' : 'vArtB'), prev = document.getElementById(viewerArtFlip ? 'vArtB' : 'vArtA');
+        viewerArtFlip = !viewerArtFlip;
+        const im = new Image();
+        im.onload = () => {
+            next.src = url; next.classList.add('on'); prev.classList.remove('on');
+            document.getElementById('viewerName').innerText = n;
+            const c = typeColors[pokemonDB[n].types[0]] || '#444';
+            document.getElementById('viewerScreen').style.background = 'radial-gradient(circle at 50% 40%, ' + c + '55, #0f0f12 70%), #0f0f12';
+        };
+        im.onerror = () => {};
+        im.src = url;
+    }
+    function viewerArtActive(on) {
+        if (on && !viewerArtTimer) { viewerArtNext(); viewerArtTimer = setInterval(viewerArtNext, 7000); }
+        else if (!on && viewerArtTimer) { clearInterval(viewerArtTimer); viewerArtTimer = null; }
     }
     function updateViewerSoundBtn() { const b = document.getElementById('viewerSoundBtn'); if (b) b.innerText = soundOn ? '🔊 Ton an diesem Gerät: AN' : '🔇 Ton an diesem Gerät: AUS (tippen zum Einschalten)'; }
     function liveReceive(m) {
@@ -3149,6 +3201,16 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
             document.getElementById('turnIndicator').style.display = 'block';
             document.getElementById('turnIndicator').innerText = m.turn;
             const fv = document.getElementById('fightView'); if (fv.innerHTML !== m.fv) fv.innerHTML = m.fv;
+            const vd = document.getElementById('viewerDice');
+            if (m.dice && m.bo) {
+                const col = m.dice.side === 1 ? '#3498db' : '#e74c3c';
+                vd.style.setProperty('--side', col);
+                vd.innerHTML = '🎲 ' + m.dice.who + ' würfelt<small>' + m.dice.mon + ': ' + m.dice.atk + ' (' + m.dice.phase + ')</small>';
+                vd.style.display = 'block';
+                const sl = document.getElementById('slotP' + m.dice.side);
+                if (sl) { sl.style.setProperty('--side', col); sl.classList.add('rolling'); }
+            } else { vd.style.display = 'none'; ['slotP1', 'slotP2'].forEach(id => document.getElementById(id)?.classList.remove('rolling')); }
+            viewerArtActive(!m.bo);
             const mir = document.getElementById('vMirror'); const html = (m.vic || '') + (m.evo || '');
             if (mir.innerHTML !== html) mir.innerHTML = html;
         } else if (m.t === 'hit') showHitPopup(m.a, m.b, m.c);
