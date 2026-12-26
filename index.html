@@ -3191,7 +3191,9 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
     }
     function viewerArtNext() {
         viewerArtCount++;
-        const useArtwork = VIEWER_ARTWORKS.length && viewerArtCount % 3 === 0;
+        // Sind eigene Artworks eingetragen, laufen nur diese (die Pokémon-Szenen sind der Ersatz, wenn die Liste leer ist)
+        const useArtwork = VIEWER_ARTWORKS.length > 0;
+        if (useArtwork && VIEWER_ARTWORKS.length === 1 && viewerArtCount > 1) return;
         if (useArtwork) {
             const f = 'images/artworks/' + VIEWER_ARTWORKS[Math.floor(Math.random() * VIEWER_ARTWORKS.length)];
             preload([f]).then(ok => { if (ok) viewerSwap(`<div class="bg" style="background-image:url('${f}')"></div><img src="${f}">`, 'art', ''); else viewerArtCount++; });
