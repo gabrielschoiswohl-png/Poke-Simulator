@@ -113,9 +113,18 @@
         @keyframes vdPulse { from { transform:translateX(-50%) scale(1); } to { transform:translateX(-50%) scale(1.06); } }
         .fighter-slot.rolling { animation:rollGlow 0.9s ease-in-out infinite alternate; }
         @keyframes rollGlow { from { box-shadow:0 0 0 2px var(--side,#fff), 0 0 18px var(--side,#fff); } to { box-shadow:0 0 0 4px var(--side,#fff), 0 0 60px var(--side,#fff); } }
-        #viewerArt { position:relative; width:min(78vw,68vh); height:min(78vw,68vh); }
-        #viewerArt img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity 1.2s ease; filter:drop-shadow(0 12px 30px rgba(0,0,0,.6)); }
-        #viewerArt img.on { opacity:1; }
+        #viewerScreen { justify-content:flex-end !important; padding-bottom:calc(18px + env(safe-area-inset-bottom)); box-sizing:border-box; }
+        .vLayer { position:absolute; inset:0; opacity:0; transition:opacity 1.4s ease; display:flex; align-items:flex-end; justify-content:center; gap:0; padding-bottom:22vh; box-sizing:border-box; overflow:hidden; }
+        .vLayer.on { opacity:1; }
+        .vLayer.scene { background:linear-gradient(180deg, #8fd0ea 0%, #cdebd0 62%, #92c46d 100%); }
+        .vLayer.scene::after { content:""; position:absolute; left:10%; right:10%; bottom:14vh; height:9vh; background:radial-gradient(ellipse at center, rgba(40,80,30,.35), transparent 70%); }
+        .vLayer.scene img { position:relative; z-index:1; object-fit:contain; filter:drop-shadow(0 10px 14px rgba(0,0,0,.35)); animation:vBob 3.4s ease-in-out infinite alternate; }
+        .vLayer.scene img:nth-child(2) { animation-delay:-1.2s; } .vLayer.scene img:nth-child(3) { animation-delay:-2.2s; }
+        @keyframes vBob { from { transform:translateY(0); } to { transform:translateY(-14px); } }
+        .vLayer.art { background:#0f0f12; align-items:center; padding-bottom:0; }
+        .vLayer.art .bg { position:absolute; inset:-30px; background-size:cover; background-position:center; filter:blur(28px) brightness(.55); }
+        .vLayer.art img { position:relative; width:100%; height:100%; object-fit:contain; }
+        #viewerStatus { color:#fff; } #viewerName, #viewerStatus, #viewerSoundBtn { position:relative; z-index:3; text-shadow:0 2px 8px rgba(0,0,0,.8); }
         #viewerName { font-size:30px; font-weight:bold; color:white; letter-spacing:2px; min-height:38px; }
         #battleOverlay { background: radial-gradient(ellipse at 20% 0%, rgba(52,152,219,0.18), transparent 55%), radial-gradient(ellipse at 80% 100%, rgba(231,76,60,0.18), transparent 55%), #0f0f12; }
         .setup-title { text-align: center; font-size: 13px; letter-spacing: 4px; text-transform: uppercase; color: #888; margin: 10px 0 18px; }
@@ -533,7 +542,7 @@
     </div>
 </div>
 <div id="viewerDice"></div>
-<div id="viewerScreen"><div id="viewerArt"><img id="vArtA"><img id="vArtB"></div><div id="viewerName"></div><div id="viewerStatus" style="font-size:16px; opacity:.7;">Verbinde ...</div><button id="viewerSoundBtn" onclick="event.stopPropagation(); toggleSound(); updateViewerSoundBtn();" style="margin-top:14px; padding:12px 20px; border:none; border-radius:10px; background:#2a2a33; color:white; font-size:16px;"></button></div>
+<div id="viewerScreen"><div class="vLayer" id="vLayerA"></div><div class="vLayer" id="vLayerB"></div><div id="viewerName"></div><div id="viewerStatus" style="font-size:16px; opacity:.7;">Verbinde ...</div><button id="viewerSoundBtn" onclick="event.stopPropagation(); toggleSound(); updateViewerSoundBtn();" style="margin-top:14px; padding:12px 20px; border:none; border-radius:10px; background:#2a2a33; color:white; font-size:16px;"></button></div>
 <div id="vMirror"></div>
 <div id="swapMenu" style="display:none; position:fixed; inset:0; z-index:9400; background:rgba(0,0,0,.8); overflow:auto; padding:16px;">
     <div style="max-width:720px; margin:0 auto; background:#1b1b22; border-radius:14px; padding:16px; color:white;">
@@ -3168,23 +3177,35 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
         });
     }
     // Leerlauf am Anzeige-Gerät: wechselnde Pokémon-Artworks (offizielle Artworks aus den PokeAPI-Sprites)
-    let viewerArtTimer = null, viewerArtFlip = false, viewerArtLast = '';
-    function viewerArtNext() {
-        const names = Object.keys(pokemonDB).filter(n => /\/(\d+)\.png/.test(pokemonDB[n].icon) && n !== viewerArtLast);
-        const n = names[Math.floor(Math.random() * names.length)]; viewerArtLast = n;
-        const id = pokemonDB[n].icon.match(/\/(\d+)\.png/)[1];
-        const url = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/' + id + '.png';
-        const next = document.getElementById(viewerArtFlip ? 'vArtA' : 'vArtB'), prev = document.getElementById(viewerArtFlip ? 'vArtB' : 'vArtA');
+    // Eigene Artworks (z. B. Mystery Dungeon): Datei in den Ordner images/artworks legen und hier den Dateinamen eintragen
+    const VIEWER_ARTWORKS = ['mystery-dungeon-1.png'];
+    let viewerArtTimer = null, viewerArtFlip = false, viewerArtCount = 0;
+    const ART_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/';
+    function preload(urls) { return Promise.all(urls.map(u => new Promise(res => { const im = new Image(); im.onload = () => res(true); im.onerror = () => res(false); im.src = u; }))).then(r => r.every(Boolean)); }
+    function viewerSwap(layerHtml, cls, caption) {
+        const next = document.getElementById(viewerArtFlip ? 'vLayerA' : 'vLayerB'), prev = document.getElementById(viewerArtFlip ? 'vLayerB' : 'vLayerA');
         viewerArtFlip = !viewerArtFlip;
-        const im = new Image();
-        im.onload = () => {
-            next.src = url; next.classList.add('on'); prev.classList.remove('on');
-            document.getElementById('viewerName').innerText = n;
-            const c = typeColors[pokemonDB[n].types[0]] || '#444';
-            document.getElementById('viewerScreen').style.background = 'radial-gradient(circle at 50% 40%, ' + c + '55, #0f0f12 70%), #0f0f12';
-        };
-        im.onerror = () => {};
-        im.src = url;
+        next.className = 'vLayer ' + cls; next.innerHTML = layerHtml;
+        requestAnimationFrame(() => { next.classList.add('on'); prev.classList.remove('on'); });
+        document.getElementById('viewerName').innerText = caption || '';
+    }
+    function viewerArtNext() {
+        viewerArtCount++;
+        const useArtwork = VIEWER_ARTWORKS.length && viewerArtCount % 3 === 0;
+        if (useArtwork) {
+            const f = 'images/artworks/' + VIEWER_ARTWORKS[Math.floor(Math.random() * VIEWER_ARTWORKS.length)];
+            preload([f]).then(ok => { if (ok) viewerSwap(`<div class="bg" style="background-image:url('${f}')"></div><img src="${f}">`, 'art', ''); else viewerArtCount++; });
+            return;
+        }
+        // Szene: 3 Pokémon mit demselben Typ nebeneinander
+        const withId = Object.keys(pokemonDB).filter(n => /\/(\d+)\.png/.test(pokemonDB[n].icon));
+        const type = pokemonDB[withId[Math.floor(Math.random() * withId.length)]].types[0];
+        let pool = withId.filter(n => pokemonDB[n].types.includes(type));
+        if (pool.length < 3) pool = withId;
+        const pick = []; while (pick.length < 3) { const n = pool[Math.floor(Math.random() * pool.length)]; if (!pick.includes(n)) pick.push(n); }
+        const urls = pick.map(n => ART_BASE + pokemonDB[n].icon.match(/\/(\d+)\.png/)[1] + '.png');
+        const sizes = ['44vh', '58vh', '46vh'], order = [pick[1], pick[0], pick[2]], ourls = [urls[1], urls[0], urls[2]];
+        preload(urls).then(ok => { if (ok) viewerSwap(ourls.map((u, i) => `<img src="${u}" style="height:${sizes[i]}; max-width:36vw; margin:0 -3vw;">`).join(''), 'scene', pick[0] + ' · ' + pick[1] + ' · ' + pick[2]); });
     }
     function viewerArtActive(on) {
         if (on && !viewerArtTimer) { viewerArtNext(); viewerArtTimer = setInterval(viewerArtNext, 7000); }
