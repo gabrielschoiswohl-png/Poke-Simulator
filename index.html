@@ -154,6 +154,25 @@
         .is-waiting { opacity: 0.4; filter: grayscale(0.7); pointer-events: none; }
         .death-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); border-radius: 12px; display: flex; justify-content: center; align-items: center; color: var(--danger); font-size: 100px; font-weight: bold; z-index: 20; pointer-events: none; } 
         
+        .side-row { display: flex; justify-content: center; gap: 8px; width: 100%; }
+        .battle-arena.multi .fighter-slot { max-width: none; flex: 1 1 0; min-width: 0; padding: 10px; }
+        .battle-arena.multi .fs-top { flex-direction: column; align-items: stretch; gap: 6px; }
+        .battle-arena.multi .fs-sprite { width: 64px; height: 64px; align-self: center; }
+        .battle-arena.multi .fs-sprite img { width: 64px; height: 64px; }
+        .battle-arena.multi .fs-name { font-size: 15px; }
+        .battle-arena.multi .fs-hp-text b { font-size: 18px; }
+        @media (min-width: 700px) { .battle-arena.multi .fs-top { flex-direction: row; align-items: center; gap: 10px; } }
+        .battle-arena.multi .fighter-slot.is-attacker.side2 { border-color: #e74c3c !important; box-shadow: 0 0 0 1px #e74c3c, 0 10px 40px rgba(231,76,60,0.35); }
+        .battle-arena.multi .fighter-slot.is-idle { opacity: 0.85; border-color: rgba(255,255,255,0.12) !important; box-shadow: none; }
+        .battle-arena.multi .fighter-slot.targetable { cursor: pointer; border-color: #f1c40f !important; box-shadow: 0 0 0 2px #f1c40f, 0 0 24px rgba(241,196,15,0.5); animation: targetPulse 0.9s ease-in-out infinite alternate; }
+        @keyframes targetPulse { from { transform: scale(1); } to { transform: scale(1.025); } }
+        #actionPanel { width: 100%; max-width: 560px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; padding: 14px; margin-top: 6px; box-sizing: border-box; }
+        #actionPanel .ap-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; color: white; }
+        #actionPanel .ap-head img { width: 44px; height: 44px; image-rendering: pixelated; }
+        #actionPanel .ap-head span { display: block; font-size: 12px; opacity: 0.7; }
+        #actionPanel .ap-hint { color: #f1c40f; font-weight: bold; text-align: center; margin: 12px 0 8px; }
+        #actionPanel .ap-cancel { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: white; font-weight: bold; }
+        #actionPanel .atk-grid { gap: 8px; margin-top: 10px; }
         .team-balls { display: flex; gap: 8px; justify-content: center; margin: 8px 0; } 
         .pkball-icon { width: 20px; height: 20px; image-rendering: pixelated; } 
         .pkball-icon.fainted { filter: grayscale(1) brightness(0.5); opacity: 0.6; } 
@@ -412,15 +431,16 @@
         <select id="p1Sel" style="display:none;"></select>
         <select id="p2Sel" style="display:none;"></select>
         <div class="setup-title">Kampf vorbereiten</div>
+        <div class="mode-pills" id="formatPills"></div>
         <div class="mode-pills" id="modePills"></div>
         <div class="setup-sides">
             <div class="setup-side side-p1">
-                <div class="side-label">Herausforderer</div>
+                <div class="side-label" id="sideLabel1">Herausforderer</div>
                 <div id="p1Choices" class="side-choices"></div>
             </div>
             <div class="setup-vs">VS</div>
             <div class="setup-side side-p2">
-                <div class="side-label">Gegner</div>
+                <div class="side-label" id="sideLabel2">Gegner</div>
                 <div id="p2Choices" class="side-choices"></div>
                 <details id="trainerCardBox" class="trainer-box">
                     <summary>Trainer-Karten</summary>
@@ -457,22 +477,25 @@
             <div class="setup-side side-p1">
                 <div class="side-label"><span id="p1SelName">Herausforderer</span> <span class="pick-count" id="p1PickCount"></span></div>
                 <div id="p1PkmnSelect" class="pick-grid"></div>
+                <div id="p1SelBox" style="display:none;"><div class="side-label" style="margin-top:14px;"><span id="p1SelNameB"></span> <span class="pick-count" id="p1PickCountB"></span></div><div id="p1PkmnSelectB" class="pick-grid"></div></div>
             </div>
             <div class="setup-vs">VS</div>
             <div class="setup-side side-p2">
                 <div class="side-label"><span id="p2SelName">Gegner</span> <span class="pick-count" id="p2PickCount"></span></div>
                 <div id="p2PkmnSelect" class="pick-grid"></div>
+                <div id="p2SelBox" style="display:none;"><div class="side-label" style="margin-top:14px;"><span id="p2SelNameB"></span> <span class="pick-count" id="p2PickCountB"></span></div><div id="p2PkmnSelectB" class="pick-grid"></div></div>
             </div>
         </div>
         <button class="setup-next" onclick="startFight()">Los geht's! &#9876;&#65039;</button>
     </div> 
     <div id="fightView" style="display:none;"> 
-        <div class="battle-arena"> 
+        <div class="battle-arena" id="battleArena"> 
             <div id="teamBallsP2" class="team-balls"></div> 
-            <div id="slotP2" class="fighter-slot"></div> 
+            <div class="side-row"><div id="slotP2" class="fighter-slot"></div><div id="slotP2b" class="fighter-slot" style="display:none;"></div></div>
             <div class="arena-vs">VS</div> 
-            <div id="slotP1" class="fighter-slot"></div> 
+            <div class="side-row"><div id="slotP1" class="fighter-slot"></div><div id="slotP1b" class="fighter-slot" style="display:none;"></div></div>
             <div id="teamBallsP1" class="team-balls"></div> 
+            <div id="actionPanel" style="display:none;"></div>
         </div> 
     </div> 
 </div> 
@@ -3046,6 +3069,9 @@ document.addEventListener('click', () => {
     
 };
 let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, battleMode = 1; 
+let battleFormat = 'single'; // 'single' | 'double' (1 Trainer gegen 1 Trainer, je 2 Pokémon im Feld) | 'team' (2 Trainer gegen 2 Trainer)
+let teamSel1 = [], teamSel2 = [], poolP1b = [], poolP2b = [], fieldP1 = [], fieldP2 = [];
+
     let attackerSide = 1, currentBaseDmg = 0, currentAtkType = "Normal", currentAtkName = ""; 
     let currentRound = 1;
     let multiHitCount = 0, multiHitMax = 1, accumulatedHitsDmg = 0, totalCritBonus = 0;
@@ -3107,6 +3133,7 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
     // Wer würfelt gerade? (für die Hervorhebung am Anzeige-Gerät)
     function liveSideLabel(side) {
         try {
+            if (isMulti()) return trainerNameOf(side === 1 ? activeP1 : activeP2);
             if (side === 2 && battleType === 'wild') return 'Wildes ' + activeP2.querySelector('input').value;
             if (side === 2 && activeP2 && activeP2.dataset.trainerName) return activeP2.dataset.trainerName;
             if (battleType === 'wild') return document.getElementById(wildPlayerId).querySelector('input').value;
@@ -3372,7 +3399,8 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
     }
 
     function openBattleSetup() { 
-        poolP1 = []; poolP2 = [];
+        poolP1 = []; poolP2 = []; poolP1b = []; poolP2b = []; fieldP1 = []; fieldP2 = []; teamSel1 = []; teamSel2 = []; battleFormat = 'single';
+        setFormatOptions();
         trainerCardPick = null;
         document.getElementById('trainerCardSearch').value = "";
         document.getElementById('trainerCardBox').open = false;
@@ -3430,6 +3458,17 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
             ? `<div class="player-choice selected" onclick="trainerCardPick = null; renderArenaSetup();"><span class="pc-name">${trainerLabel(trainerCardPick)}</span><span class="pc-team"><img src="${pokemonDB[trainerCardPick.pokemon]?.icon || ''}"> ${trainerCardPick.pokemon} S${trainerCardPick.stufe} | ${trainerCardPick.hp} KP &times;</span></div>`
             : "";
         document.getElementById('p2Choices').style.opacity = trainerCardPick ? '0.35' : '';
+        const fpills = document.getElementById('formatPills'); fpills.innerHTML = "";
+        [['single', 'Einzelkampf'], ['double', 'Doppelkampf'], ['team', 'Team-Kampf']].forEach(([f, label]) => {
+            const btn = document.createElement('button');
+            btn.className = 'mode-pill' + (battleFormat === f ? ' active' : '');
+            btn.innerText = label;
+            btn.onclick = () => { battleFormat = f; teamSel1 = []; teamSel2 = []; trainerCardPick = null; setFormatOptions(); renderArenaSetup(); };
+            fpills.appendChild(btn);
+        });
+        document.getElementById('trainerCardBox').style.display = battleFormat === 'single' ? '' : 'none';
+        document.getElementById('sideLabel1').innerText = battleFormat === 'team' ? 'Team Blau (2 Trainer wählen)' : 'Herausforderer';
+        document.getElementById('sideLabel2').innerText = battleFormat === 'team' ? 'Team Rot (2 Trainer wählen)' : 'Gegner';
         const modeSel = document.getElementById('modeSel');
         const pills = document.getElementById('modePills'); pills.innerHTML = "";
         Array.from(modeSel.options).forEach(o => {
@@ -3447,9 +3486,17 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
                 const col = document.getElementById(p.id);
                 const sprites = Array.from(col.querySelectorAll('.pkmn-card')).map(c => `<img src="${c.querySelector('.pkmn-icon-small').src}">`).join('');
                 const item = document.createElement('div');
-                item.className = 'player-choice' + (sel.value === p.id ? ' selected' : '') + (otherSel.value === p.id ? ' taken' : '');
+                const mine = battleFormat === 'team' ? (side === 1 ? teamSel1 : teamSel2) : null;
+                const others = battleFormat === 'team' ? (side === 1 ? teamSel2 : teamSel1) : null;
+                const isSel = mine ? mine.includes(p.id) : sel.value === p.id;
+                const isTaken = others ? others.includes(p.id) : otherSel.value === p.id;
+                item.className = 'player-choice' + (isSel ? ' selected' : '') + (isTaken ? ' taken' : '');
                 item.innerHTML = `<span class="pc-name">${col.querySelector('input').value}</span><span class="pc-team">${sprites}</span>`;
-                item.onclick = () => { sel.value = p.id; if (side === 2) trainerCardPick = null; renderArenaSetup(); };
+                item.onclick = () => {
+                    if (mine) { if (mine.includes(p.id)) mine.splice(mine.indexOf(p.id), 1); else if (mine.length < 2) mine.push(p.id); else showToast("Pro Team nur 2 Trainer!"); }
+                    else { sel.value = p.id; if (side === 2) trainerCardPick = null; }
+                    renderArenaSetup();
+                };
                 cont.appendChild(item);
             });
         });
@@ -3457,7 +3504,16 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
 
 
     function goToPkmnSelection() { 
-        battleMode = parseInt(document.getElementById('modeSel').value); fillSelection('p1PkmnSelect', document.getElementById('p1Sel').value, poolP1); fillSelection('p2PkmnSelect', document.getElementById('p2Sel').value, poolP2); 
+        battleMode = parseInt(document.getElementById('modeSel').value);
+        if (battleFormat === 'team') {
+            if (teamSel1.length !== 2 || teamSel2.length !== 2) return showToast("Wähle für jedes Team genau 2 Trainer!");
+            poolP1 = []; poolP1b = []; poolP2 = []; poolP2b = [];
+            fillSelection('p1PkmnSelect', teamSel1[0], poolP1); fillSelection('p1PkmnSelectB', teamSel1[1], poolP1b, 'p1SelNameB', 'p1PickCountB');
+            fillSelection('p2PkmnSelect', teamSel2[0], poolP2); fillSelection('p2PkmnSelectB', teamSel2[1], poolP2b, 'p2SelNameB', 'p2PickCountB');
+        } else {
+            fillSelection('p1PkmnSelect', document.getElementById('p1Sel').value, poolP1); fillSelection('p2PkmnSelect', document.getElementById('p2Sel').value, poolP2);
+        }
+        document.getElementById('p1SelBox').style.display = document.getElementById('p2SelBox').style.display = battleFormat === 'team' ? 'block' : 'none';
         if (trainerCardPick) {
             const mon = makeTrainerCardMon(trainerCardPick);
             poolP2 = [mon];
@@ -3469,13 +3525,13 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
         document.getElementById('setupView').style.display='none'; document.getElementById('pkmnSelectView').style.display='block'; 
     } 
 
-    function fillSelection(containerId, playerId, pool) { 
+    function fillSelection(containerId, playerId, pool, nameId, countId) { 
         const cont = document.getElementById(containerId); cont.innerHTML = ""; 
         const side = containerId.startsWith('p1') ? 1 : 2;
         const col = document.getElementById(playerId);
-        document.getElementById(`p${side}SelName`).innerText = col.querySelector('input').value;
+        document.getElementById(nameId || `p${side}SelName`).innerText = col.querySelector('input').value;
         const cards = Array.from(col.querySelectorAll('.pkmn-card'));
-        const updateCount = () => { document.getElementById(`p${side}PickCount`).innerText = pool.length + " / " + Math.min(battleMode, cards.length); };
+        const updateCount = () => { document.getElementById(countId || `p${side}PickCount`).innerText = pool.length + " / " + Math.min(battleMode, cards.length); };
         cards.forEach(card => { 
             const hp = parseInt(card.querySelector('.hp-box').innerText) || 0;
             const maxHp = parseInt(card.dataset.maxhp) || 1;
@@ -3494,6 +3550,7 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
     } 
 
     function startFight() { 
+        if (battleFormat !== 'single') return startMultiFight();
         const p1TeamSize = document.getElementById(document.getElementById('p1Sel').value).querySelectorAll('.pkmn-card').length;
         const p2TeamSize = trainerCardPick ? 1 : document.getElementById(document.getElementById('p2Sel').value).querySelectorAll('.pkmn-card').length;
         const p1Required = Math.min(battleMode, p1TeamSize);
@@ -3610,6 +3667,7 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
         wild.querySelector('.hp-box').innerText = d.hp[wildStage - 1];
         wild.dataset.wild = "true";
 
+        battleFormat = 'single'; fieldP1 = []; fieldP2 = [];
         battleMode = team.length;
         const starter = alive.includes(wildStarter) ? wildStarter : alive[0];
         poolP1 = [starter].concat(alive.filter(c => c !== starter), team.filter(c => !alive.includes(c)));
@@ -3625,8 +3683,288 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
         updateArena();
     }
 
+    // ==========================================
+    // 👥 DOPPELKAMPF & TEAM-KAMPF
+    // Doppelkampf: 1 Trainer gegen 1 Trainer, je 2 Pokémon im Feld.
+    // Team-Kampf: 2 Trainer gegen 2 Trainer (je Trainer 1 oder 2 Pokémon), auch hier höchstens 2 gegen 2 im Feld.
+    // Reihenfolge je Runde abwechselnd: Blau 1, Rot 1, Blau 2, Rot 2. Ein Pokémon, das besiegt wird, darf diese Runde noch einmal
+    // angreifen (letzter Widerstand) und wird am Rundenende durch ein Pokémon aus der Reserve ersetzt.
+    // ==========================================
+    // Flächenattacken (treffen beide Gegner mit 75 %). Weitere einfach hier eintragen oder im Pokémon-Eintrag spread: true setzen.
+    const SPREAD_ATTACKS = ['Erdbeben', 'Hitzewelle', 'Steinhagel', 'Giftwolke', 'Blubber', 'Blizzard', 'Explosion', 'Finale'];
+    const SPREAD_FACTOR = 0.75;
+    const MULTI_ORDER = [[1, 0], [2, 0], [1, 1], [2, 1]];
+    let turnIdx = 0, pendingAtk = null, roundBreak = false, multiOver = false, criedSet = new Set();
+
+    const hpOf = c => parseInt(c.querySelector('.hp-box').innerText) || 0;
+    const isSpread = a => !!a && a.spread !== false && (a.spread === true || SPREAD_ATTACKS.includes(a.n.replace(/\s*\(.*\)\s*$/, '').trim()));
+    const spreadScale = d => d > 0 ? Math.max(5, Math.round(d * SPREAD_FACTOR / 5) * 5) : 0;
+    const fieldOf = side => side === 1 ? fieldP1 : fieldP2;
+    const poolOf = side => side === 1 ? poolP1 : poolP2;
+    const aliveFoes = side => fieldOf(side === 1 ? 2 : 1).filter(c => c && hpOf(c) > 0);
+    const actorOf = () => attackerSide === 1 ? activeP1 : activeP2;
+    function isMulti() { return battleType === 'trainer' && battleFormat !== 'single' && (fieldP1.length > 0 || fieldP2.length > 0); }
+    function trainerNameOf(card) { return card?.closest?.('.player-col')?.querySelector('input')?.value || 'Trainer'; }
+    function multiSideName(side) {
+        if (battleFormat === 'team') return (side === 1 ? teamSel1 : teamSel2).map(id => document.getElementById(id)?.querySelector('input').value || 'Trainer').join(' & ');
+        const sel = document.getElementById(side === 1 ? 'p1Sel' : 'p2Sel');
+        return sel.options[sel.selectedIndex]?.text || ('Spieler ' + side);
+    }
+
+    // Auswahl der Kampfart: bestimmt, wie viele Pokémon jeder Trainer mitbringt
+    function setFormatOptions() {
+        const modeSel = document.getElementById('modeSel');
+        const opts = battleFormat === 'team' ? [[1, '2 vs 2 (je 1 Pokémon)'], [2, '4 vs 4 (je 2 Pokémon)']]
+            : battleFormat === 'double' ? [[2, '2 vs 2'], [3, '3 vs 3'], [4, '4 vs 4'], [6, '6 vs 6']]
+            : [[1, '1 vs 1'], [2, '2 vs 2'], [3, '3 vs 3'], [6, '6 vs 6']];
+        modeSel.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+        modeSel.value = String(opts[0][0]);
+    }
+
+    function startMultiFight() {
+        const need = pid => Math.min(battleMode, document.getElementById(pid).querySelectorAll('.pkmn-card').length);
+        const pname = pid => document.getElementById(pid).querySelector('input').value;
+        const lists = battleFormat === 'team'
+            ? [[poolP1, teamSel1[0]], [poolP1b, teamSel1[1]], [poolP2, teamSel2[0]], [poolP2b, teamSel2[1]]]
+            : [[poolP1, document.getElementById('p1Sel').value], [poolP2, document.getElementById('p2Sel').value]];
+        if (battleFormat === 'double') for (const [, pid] of lists) if (need(pid) < 2) return alert(pname(pid) + " hat zu wenige Pokémon: im Doppelkampf braucht jeder Trainer mindestens 2!");
+        for (const [pool, pid] of lists) if (pool.length < need(pid)) return alert(`${pname(pid)} muss ${need(pid)} Pokémon wählen!`);
+        const mix = (a, b) => { const r = []; for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) r.push(a[i]); if (b[i]) r.push(b[i]); } return r; };
+        const p1 = battleFormat === 'team' ? mix(poolP1, poolP1b) : poolP1.slice();
+        const p2 = battleFormat === 'team' ? mix(poolP2, poolP2b) : poolP2.slice();
+        const alive = pool => pool.filter(c => hpOf(c) > 0);
+        if (!alive(p1).length || !alive(p2).length) return alert("Jede Seite braucht mindestens ein kampffähiges Pokémon!");
+        poolP1 = p1; poolP2 = p2; poolP1b = []; poolP2b = [];
+        fieldP1 = alive(p1).slice(0, 2); fieldP2 = alive(p2).slice(0, 2);
+        const all = p1.concat(p2);
+        lastCryP1 = lastCryP2 = null; criedSet = new Set();
+        playBattleMusic();
+        decisionRound = false; multiOver = false; roundBreak = false;
+        resetAp(all); all.forEach(c => c.removeAttribute('data-dmg-by'));
+        currentRound = 1; damageThisRoundP1 = damageThisRoundP2 = 0; pendingAtk = null;
+        setTimeout(() => enforceAttackLimit(all), 300);
+        document.getElementById('turnIndicator').style.display = 'block';
+        document.getElementById('pkmnSelectView').style.display = 'none'; document.getElementById('fightView').style.display = 'block';
+        turnIdx = nextValidTurn(0); enterTurn();
+    }
+
+    // Nächste Runde-Position, an der ein Pokémon mit lebendem Gegner dran ist (4 = Rundenende)
+    function nextValidTurn(from) {
+        for (let i = from; i < 4; i++) {
+            const [s, idx] = MULTI_ORDER[i];
+            if (fieldOf(s)[idx] && aliveFoes(s).length) return i;
+        }
+        return 4;
+    }
+    function setTarget(card) { if (attackerSide === 1) activeP2 = card; else activeP1 = card; }
+    function setActor(side, idx) {
+        attackerSide = side;
+        const mon = fieldOf(side)[idx];
+        const foe = aliveFoes(side)[0] || fieldOf(side === 1 ? 2 : 1).find(Boolean);
+        if (side === 1) { activeP1 = mon; activeP2 = foe; } else { activeP2 = mon; activeP1 = foe; }
+    }
+    function enterTurn() {
+        roundBreak = false; pendingAtk = null;
+        const [s, i] = MULTI_ORDER[turnIdx];
+        setActor(s, i);
+        updateArena();
+        const a = actorOf();
+        if (a && hpOf(a) <= 0) showToast(a.querySelector('input').value + ": Letzter Widerstand!");
+    }
+
+    function updateArenaMulti() {
+        const arena = document.getElementById('battleArena'); arena.classList.add('multi');
+        const [as, ai] = MULTI_ORDER[Math.min(turnIdx, 3)];
+        const actor = fieldOf(as)[ai];
+        [1, 2].forEach(s => fieldOf(s).forEach((c, i) => { if (c && !criedSet.has(c)) { criedSet.add(c); setTimeout(() => playCry(c), (s - 1) * 900 + i * 500); } }));
+        document.getElementById('turnIndicator').innerText = roundBreak || multiOver ? `RUNDE ${currentRound}` : `RUNDE ${currentRound} - ${trainerNameOf(actor).toUpperCase()} AM ZUG`;
+        [1, 2].forEach(s => [0, 1].forEach(i => {
+            const el = document.getElementById(`slotP${s}${i ? 'b' : ''}`);
+            const c = fieldOf(s)[i];
+            if (!c) { el.style.display = 'none'; el.onclick = null; return; }
+            el.style.display = '';
+            renderSlot(s, c, false, el, true);
+            const isActor = !roundBreak && !multiOver && s === as && i === ai;
+            const targetable = !!pendingAtk && s !== as && hpOf(c) > 0;
+            el.className = 'fighter-slot ' + (isActor ? 'is-attacker' + (s === 2 ? ' side2' : '') : 'is-idle') + (targetable ? ' targetable' : '') + (c.dataset.poisoned === "true" ? ' poisoned' : '');
+            el.onclick = targetable ? () => pickTarget(s, i) : null;
+        }));
+        renderBalls(1); renderBalls(2);
+        renderActionPanel(actor, as, ai);
+    }
+
+    function renderActionPanel(actor, side, idx) {
+        const panel = document.getElementById('actionPanel');
+        if (!actor || roundBreak || multiOver) { panel.style.display = 'none'; return; }
+        panel.style.display = 'block';
+        const color = side === 1 ? '#3498db' : '#e74c3c';
+        const hp = hpOf(actor);
+        let html = `<div class="ap-head" style="border-left:4px solid ${color}; padding-left:10px;"><img src="${actor.querySelector('.pkmn-icon-small').src}"><div><b>${actor.querySelector('input').value}</b><span>${trainerNameOf(actor)}</span></div></div>`;
+        if (pendingAtk) {
+            html += `<div class="ap-hint">${pendingAtk.name.replace(/\s*\(.*\)\s*$/, '')}: tippe auf das Ziel</div><button class="ap-cancel" onclick="cancelPending()">Abbrechen</button>`;
+        } else {
+            html += atkGridHtml(actor, parseInt(actor.dataset.stage) || 1);
+            if (hp > 0) html += `<div class="fs-actions">
+                <button class="btn-switch-arena" onclick="openSwitchMulti(${side}, ${idx}, false)"><img src="${pkBallSprite}">Wechseln</button>
+                <button class="btn-item-arena" onclick="openItemMenu(${side})"><img src="${imgTrank}">Items</button>
+            </div>`;
+        }
+        panel.innerHTML = html;
+    }
+
+    // Angriff gewählt: bei zwei möglichen Zielen erst das Ziel antippen (Flächenattacken und Heilung brauchen kein Ziel)
+    function atkClick(dmg, type, e, maxHits, name) {
+        if (!isMulti()) return triggerAtk(dmg, type, e, maxHits, name);
+        e.stopPropagation();
+        const def = getAtkList(actorOf()).find(a => a.n === name);
+        const foes = aliveFoes(attackerSide);
+        if (!foes.length) return showToast("Kein Ziel mehr!");
+        const noTarget = def && (def.effect === 'heal' || def.effect === 'counter');
+        if (foes.length === 1 || isSpread(def) || noTarget) { setTarget(foes[0]); return triggerAtk(dmg, type, e, maxHits, name); }
+        pendingAtk = { dmg, type, maxHits, name };
+        updateArena();
+    }
+    function pickTarget(side, idx) {
+        const c = fieldOf(side)[idx];
+        if (!pendingAtk || !c || hpOf(c) <= 0) return;
+        const p = pendingAtk; pendingAtk = null;
+        setTarget(c);
+        updateArena();
+        triggerAtk(p.dmg, p.type, { stopPropagation() {} }, p.maxHits, p.name);
+    }
+    function cancelPending() { pendingAtk = null; updateArena(); }
+
+    // Treffer auf einen weiteren Gegner (oder den Partner bei Explosion) durch eine Flächenattacke
+    function calcHitDamage(target, type, base, roll, crit) {
+        const types = pokemonDB[target.querySelector('input').value]?.types || ["Normal"];
+        let eff = 0, immune = false; const ch = typeChart[type];
+        types.forEach(t => { if (ch) { if (ch.immune.includes(t)) immune = true; if (ch.effective.includes(t)) eff += 10; if (ch.weak.includes(t)) eff -= 10; } });
+        let b = base;
+        if (immune) b = 0; else if (eff === 10) b *= 1.25; else if (eff >= 20) b *= 1.5; else if (eff === -10) b *= 0.75; else if (eff <= -20) b *= 0.5;
+        const rollMod = roll === 1 ? -10 : roll === 5 ? 10 : roll === 6 ? 20 : 0;
+        return { dmg: immune ? 0 : Math.max(0, Math.round(b) + rollMod + crit), eff, immune };
+    }
+    function applySpreadExtras(attacker, atk, roll, foes, partner) {
+        const lines = [];
+        foes.concat(partner ? [partner] : []).forEach(c => {
+            const friend = c === partner;
+            const r = calcHitDamage(c, currentAtkType, accumulatedHitsDmg, roll, totalCritBonus);
+            const dmg = spreadScale(r.dmg);
+            const old = hpOf(c), nw = Math.max(0, old - dmg);
+            c.querySelector('.hp-box').innerText = nw;
+            addDamageRecord(c, attacker, old - nw);
+            if (dmg > 0) c.dataset.lastIncomingDamage = dmg;
+            if (atk.effect === 'poison' && !friend && !r.immune && Math.random() * 100 < (atk.poisonChance ?? 100)) {
+                const m = atk.n.match(/\(-(\d+)\)/);
+                c.dataset.poisoned = "true"; c.dataset.poisonDmg = m ? parseInt(m[1]) : 10; c.dataset.poisonSourceId = attacker.id; c.dataset.poisonUid = cardUid(attacker);
+            }
+            lines.push(`${c.querySelector('input').value}${friend ? ' (Partner)' : ''}: ${r.immune ? 'keine Wirkung' : '-' + dmg}`);
+        });
+        if (lines.length) showToast("Fläche trifft auch: " + lines.join(', '), 4200);
+    }
+
+    function endTurnMulti() {
+        turnIdx = nextValidTurn(turnIdx + 1);
+        if (turnIdx < 4) return enterTurn();
+        endRoundMulti();
+    }
+
+    function processPoisonMulti() {
+        [1, 2].forEach(s => fieldOf(s).forEach(p => {
+            if (!p || p.dataset.poisoned !== "true") return;
+            if (p.dataset.poisonFresh === "true") { p.removeAttribute('data-poison-fresh'); return; }
+            const hp = hpOf(p);
+            const src = poolOf(s === 1 ? 2 : 1).find(c => cardUid(c) === p.dataset.poisonUid);
+            if (!src || hpOf(src) <= 0 || hp <= 0) {
+                p.dataset.poisoned = "false"; p.removeAttribute('data-poison-dmg'); p.removeAttribute('data-poison-source-id');
+                return;
+            }
+            const dmg = parseInt(p.dataset.poisonDmg) || 10, nw = Math.max(0, hp - dmg);
+            p.querySelector('.hp-box').innerText = nw;
+            addDamageRecord(p, src, hp - nw);
+            showToast(p.querySelector('input').value + " leidet unter Gift (-" + dmg + " HP)!");
+        }));
+    }
+
+    // EP für jedes besiegte Pokémon: das lebende Pokémon des Gegnerteams mit dem meisten Schaden daran
+    function awardEpMulti() {
+        [1, 2].forEach(s => fieldOf(s).forEach(v => {
+            if (!v || hpOf(v) > 0) return;
+            let by = {}; try { by = JSON.parse(v.dataset.dmgBy || '{}'); } catch (e) {}
+            v.removeAttribute('data-dmg-by');
+            let best = null, bestDmg = 0;
+            poolOf(s === 1 ? 2 : 1).forEach(c => {
+                if (hpOf(c) <= 0 || !pokemonDB[c.querySelector('input').value] || c.dataset.wild === "true") return;
+                const d = by[cardUid(c)] || 0;
+                if (d > bestDmg) { best = c; bestDmg = d; }
+            });
+            if (!best) return;
+            const ownKat = pokemonDB[best.querySelector('input').value]?.kat || 1;
+            const oppKat = parseInt(v.dataset.kat) || pokemonDB[v.querySelector('input').value]?.kat || 1;
+            let gain = 1;
+            if (oppKat > ownKat && bestDmg >= (parseInt(v.dataset.maxhp) || 0) / 2) { gain = 2; showToast("Außenseiter-Sieg! +2 EP für " + best.querySelector('input').value); }
+            addWins(best, gain);
+        }));
+    }
+
+    function endRoundMulti() {
+        roundBreak = true;
+        processPoisonMulti();
+        awardEpMulti();
+        damageThisRoundP1 = damageThisRoundP2 = 0;
+        currentRound++;
+        const dead = pool => pool.every(c => hpOf(c) <= 0);
+        if (dead(poolP1) || dead(poolP2)) { multiOver = true; updateArena(); checkGameOver(); return; }
+        updateArena();
+        whenEvolutionDone(() => refillFields(() => {
+            turnIdx = nextValidTurn(0); if (turnIdx > 3) turnIdx = 0;
+            enterTurn();
+            enforceAttackLimit(fieldP1.concat(fieldP2).filter(Boolean));
+        }));
+    }
+
+    // Besiegte Pokémon verlassen das Feld, die Reserve rückt nach (bei mehreren Möglichkeiten wählt der Spieler)
+    function refillFields(done) {
+        const queue = [];
+        [1, 2].forEach(s => {
+            const f = fieldOf(s), pool = poolOf(s), freed = [];
+            for (let i = 0; i < 2; i++) if (f[i] && hpOf(f[i]) <= 0) { f[i] = null; freed.push(i); }
+            const reserves = pool.filter(c => hpOf(c) > 0 && !f.includes(c));
+            if (reserves.length <= freed.length) freed.forEach((i, k) => { if (reserves[k]) f[i] = reserves[k]; });
+            else freed.forEach(i => queue.push([s, i]));
+        });
+        updateArena();
+        const next = () => { if (!queue.length) return done(); const [s, i] = queue.shift(); openSwitchMulti(s, i, true, next); };
+        next();
+    }
+
+    function openSwitchMulti(side, idx, forced, cb) {
+        const menu = document.getElementById('switchMenu'), grid = document.getElementById('switchGrid');
+        const f = fieldOf(side);
+        const cands = poolOf(side).filter(c => hpOf(c) > 0 && !f.includes(c));
+        if (!cands.length) { if (forced && cb) cb(); else showToast("Kein Pokémon in Reserve!"); return; }
+        menu.style.display = 'flex'; grid.innerHTML = "";
+        document.getElementById('cancelSwitch').style.display = forced ? 'none' : 'block';
+        cands.forEach(p => {
+            const card = document.createElement('div'); card.className = 'switch-card';
+            card.style.setProperty('--side', side === 1 ? '#3498db' : '#e74c3c');
+            card.innerHTML = pokemonCardHtml(p);
+            card.onclick = () => {
+                if (!forced && f[idx]) clearConfusion(f[idx], true);
+                f[idx] = p;
+                menu.style.display = 'none';
+                if (forced) { updateArena(); if (cb) cb(); }
+                else { pendingAtk = null; const [s, i] = MULTI_ORDER[turnIdx]; setActor(s, i); updateArena(); }
+            };
+            grid.appendChild(card);
+        });
+    }
+
     let lastCryP1 = null, lastCryP2 = null;
     function updateArena() { 
+        if (isMulti()) return updateArenaMulti();
+        document.getElementById('battleArena').classList.remove('multi'); document.getElementById('actionPanel').style.display = 'none';
+        document.getElementById('slotP1b').style.display = document.getElementById('slotP2b').style.display = 'none';
         // Ruf abspielen, wenn ein Pokémon neu in den Kampf kommt
         if (activeP1 !== lastCryP1) { lastCryP1 = activeP1; playCry(activeP1); }
         if (activeP2 !== lastCryP2) { lastCryP2 = activeP2; const p2 = activeP2; setTimeout(() => playCry(p2), 900); }
@@ -3645,8 +3983,32 @@ let players = [], poolP1 = [], poolP2 = [], activeP1 = null, activeP2 = null, ba
         }); 
     }
 
-function renderSlot(side, pkmn, isAttacker) {
-    const slot = document.getElementById(`slotP${side}`); 
+function atkGridHtml(pkmn, stage) {
+        let atks = `<div class="atk-grid">`; 
+        
+        // Prüfen ob Ditto transformiert ist
+        const isTransformed = pkmn.dataset.isTransformed === "true";
+        const atkSource = getAtkList(pkmn);
+
+        if (atkSource) {
+            // Gleiche Attacke mehrmals (z. B. stärkeres Donnerblitz ab S3): nur die höchste freigeschaltete Version zeigen
+            const shownAtks = getVisibleAtks(pkmn, parseInt(stage));
+            shownAtks.forEach(a => {
+                // NEU: Wandler nutzt triggerAtk, damit das Würfel-Menü erscheint
+                if (a.n === "Wandler") {
+                    atks += `<button class="atk-btn" onclick="atkClick(0, 'Normal', event, 1, 'Wandler')">Wandler</button>`;
+                } else {
+                    const apLeft = atkApLeft(pkmn, a);
+                    atks += `<button class="atk-btn" ${apLeft === 0 ? 'disabled' : ''} style="--type:${typeColors[a.t] || '#888'}" onclick="atkClick(${a.d}, '${a.t}', event, ${a.m || 1}, '${a.n}')"><span class="atk-type">${a.t}</span><span class="atk-name">${a.n.replace(/\s*\((?:\d+x|-\d+|\+\d+ Crit)\)\s*$/, '')}${(isMulti() && isSpread(a)) ? '<span class="atk-multi"> ◎ Fläche</span>' : ''}${a.m > 1 ? `<span class="atk-multi"> (${a.m}x)</span>` : ''}${(a.n.match(/\(-(\d+)\)/) && a.effect === 'poison') ? `<span class="atk-multi"> (-${a.n.match(/\(-(\d+)\)/)[1]})</span>` : ''}${a.n.match(/\(\+\d+ Crit\)/) ? `<span class="atk-multi"> ${a.n.match(/\(\+\d+ Crit\)/)[0]}</span>` : ''}${apLeft !== null ? `<span class="atk-multi"> (${apLeft}/${atkMaxAp(a)})</span>` : ''}</span><b class="atk-dmg">${a.d}</b></button>`;
+                }
+            });
+        }
+        
+        return atks + `</div>`;
+}
+
+function renderSlot(side, pkmn, isAttacker, slotEl, compact) {
+    const slot = slotEl || document.getElementById(`slotP${side}`); 
     const currentHp = parseInt(pkmn.querySelector('.hp-box').innerText); 
     const maxHp = parseInt(pkmn.dataset.maxhp); 
     const name = pkmn.querySelector('input').value || "PKMN"; 
@@ -3676,32 +4038,16 @@ function renderSlot(side, pkmn, isAttacker) {
     </div>`; 
     
     // Spieler 1 greift zuerst an: ist sein Pokémon zu Rundenbeginn besiegt (z. B. durch Gift), muss er wechseln
-    if(currentHp <= 0 && !decisionRound && (attackerSide !== side || side === 1)) {
+    if (compact) {
+        if (currentHp <= 0) content += `<div class="death-overlay">X</div>`;
+    }
+    else if(currentHp <= 0 && !decisionRound && (attackerSide !== side || side === 1)) {
         content += `<div class="death-overlay">X</div>`; 
         setTimeout(() => openSwitchMenu(side, true), 1000); 
     } 
     else if(isAttacker) { 
-        let atks = `<div class="atk-grid">`; 
-        
-        // Prüfen ob Ditto transformiert ist
-        const isTransformed = pkmn.dataset.isTransformed === "true";
-        const atkSource = getAtkList(pkmn);
-
-        if (atkSource) {
-            // Gleiche Attacke mehrmals (z. B. stärkeres Donnerblitz ab S3): nur die höchste freigeschaltete Version zeigen
-            const shownAtks = getVisibleAtks(pkmn, parseInt(stage));
-            shownAtks.forEach(a => {
-                // NEU: Wandler nutzt triggerAtk, damit das Würfel-Menü erscheint
-                if (a.n === "Wandler") {
-                    atks += `<button class="atk-btn" onclick="triggerAtk(0, 'Normal', event, 1, 'Wandler')">Wandler</button>`;
-                } else {
-                    const apLeft = atkApLeft(pkmn, a);
-                    atks += `<button class="atk-btn" ${apLeft === 0 ? 'disabled' : ''} style="--type:${typeColors[a.t] || '#888'}" onclick="triggerAtk(${a.d}, '${a.t}', event, ${a.m || 1}, '${a.n}')"><span class="atk-type">${a.t}</span><span class="atk-name">${a.n.replace(/\s*\((?:\d+x|-\d+|\+\d+ Crit)\)\s*$/, '')}${a.m > 1 ? `<span class="atk-multi"> (${a.m}x)</span>` : ''}${(a.n.match(/\(-(\d+)\)/) && a.effect === 'poison') ? `<span class="atk-multi"> (-${a.n.match(/\(-(\d+)\)/)[1]})</span>` : ''}${a.n.match(/\(\+\d+ Crit\)/) ? `<span class="atk-multi"> ${a.n.match(/\(\+\d+ Crit\)/)[0]}</span>` : ''}${apLeft !== null ? `<span class="atk-multi"> (${apLeft}/${atkMaxAp(a)})</span>` : ''}</span><b class="atk-dmg">${a.d}</b></button>`;
-                }
-            });
-        }
-        
-        content += atks + `</div>
+        const atks = atkGridHtml(pkmn, stage);
+        content += atks + `
             <div class="fs-actions">
                 <button class="btn-switch-arena" onclick="openSwitchMenu(${side}, false)"><img src="${pkBallSprite}">Wechseln</button>
                 <button class="btn-item-arena" onclick="openItemMenu(${side})"><img src="${imgTrank}">Items</button>
@@ -4127,6 +4473,15 @@ function dittoTransform(side) {
     let rollMod = (roll === 1) ? -10 : (roll === 5) ? 10 : (roll === 6) ? 20 : 0; 
     let totalDamage = isImmune ? 0 : Math.max(0, Math.round(modifiedBase) + rollMod + totalCritBonus);
 
+    // Flächenattacke im Doppelkampf: trifft beide Gegner (je 75 %), bei nur einem Gegner voller Schaden
+    const spreadOn = isMulti() && chosenAtk && isSpread(chosenAtk);
+    let spreadFoes = [], spreadPartner = null;
+    if (spreadOn) {
+        spreadFoes = aliveFoes(attackerSide).filter(f => f !== target);
+        if (spreadFoes.length) totalDamage = spreadScale(totalDamage);
+        if (chosenAtk.selfKO) spreadPartner = fieldOf(attackerSide).find(c => c && c !== attacker && parseInt(c.querySelector('.hp-box').innerText) > 0) || null;
+    }
+
     // 4b. Gegner hat Konter/Spiegelcape bereit: Schaden wird abgewehrt, bei perfektem Chip kommt die Hälfte zurück
     let counterResult = null, reflectedDamage = 0;
     if (target.dataset.counter && chosenAtk && chosenAtk.d !== 0) {
@@ -4163,7 +4518,7 @@ if (isPoisonAttack && !isImmune && !counterResult) {
     if (poisonRoll < poisonChance) {
         target.dataset.poisoned = "true";
         target.dataset.poisonDmg = poisonValue;
-        target.dataset.poisonSourceId = attacker.id;
+        target.dataset.poisonSourceId = attacker.id; target.dataset.poisonUid = cardUid(attacker);
     } else {
         isPoisonAttack = false;
     }
@@ -4189,6 +4544,7 @@ if (isPoisonAttack && !isImmune && !counterResult) {
     hpBox.innerText = newHp; 
     addDamageRecord(target, attacker, oldHp - newHp);
     document.getElementById('diceModal').style.display = 'none'; 
+    if (spreadOn) applySpreadExtras(attacker, chosenAtk, roll, spreadFoes, spreadPartner);
 
     // Treffer-Meldung (Aussehen oben im Abschnitt "TREFFER-MELDUNG GESTALTEN")
     if (counterResult) {
@@ -4239,6 +4595,7 @@ if (isPoisonAttack && !isImmune && !counterResult) {
     }
 
     function endTurn() {
+        if (isMulti()) return endTurnMulti();
         if(attackerSide === 1) {
             attackerSide = 2;
             updateArena();
@@ -4611,7 +4968,7 @@ function showEvolutionChoice(choices, pkmn) {
                     if (!p1L) catchable = true;
                 } else {
                     const winnerSel = document.getElementById(p1L ? 'p2Sel' : 'p1Sel');
-                    winnerName = winnerSel.options[winnerSel.selectedIndex]?.text || (p1L ? "Spieler 2" : "Spieler 1");
+                    winnerName = isMulti() ? multiSideName(p1L ? 2 : 1) : (winnerSel.options[winnerSel.selectedIndex]?.text || (p1L ? "Spieler 2" : "Spieler 1"));
                 }
                 playMusic('victory');
                 showVictory(winnerName, p1L ? 2 : 1, extra, catchable);
@@ -4640,6 +4997,7 @@ function showEvolutionChoice(choices, pkmn) {
     } 
 function closeBattle() { 
         document.getElementById('battleOverlay').style.display = 'none'; 
+        fieldP1 = []; fieldP2 = []; pendingAtk = null; multiOver = false; roundBreak = false;
         decisionRound = false;
         trainerCardPick = null;
         document.querySelectorAll('.pkmn-card').forEach(c => c.removeAttribute('data-ap-used'));
