@@ -790,7 +790,9 @@ document.addEventListener('click', () => {
         let forgot = [];
         try { forgot = JSON.parse(card.dataset.forgot || '[]'); } catch (e) {}
         const removed = learned.map(l => l.replaces).filter(Boolean).concat(forgot).map(n => n.trim());
-        return base.filter(a => !removed.includes(a.n.trim())).concat(learned.map(l => l.atk));
+        let kept = [];
+        try { kept = JSON.parse(card.dataset.kept || '[]'); } catch (e) {}
+        return base.filter(a => !removed.includes(a.n.trim())).concat(learned.map(l => l.atk)).concat(kept.filter(k => !removed.includes(k.n.trim())));
     }
 
     // Attacken, die das Pokémon gerade kennt: pro Name nur die höchste freigeschaltete Version (Leerzeichen am Ende zählen nicht)
@@ -4401,6 +4403,40 @@ function whenEvolutionDone(fn) {
     if (evoBusy) afterEvolution.push(fn); else fn();
 }
 
+// Nach der Entwicklung: eine Attacke der alten Form behalten (Attacken mit gleichem Namen wie in der neuen Form sind nicht wählbar)
+function offerKeepAttack(pkmn, done) {
+    const oldAtks = pkmn._oldAtks || []; pkmn._oldAtks = null;
+    const newNames = getAtkList(pkmn).map(a => a.n.trim());
+    const options = oldAtks.filter(a => !newNames.includes(a.n.trim()) && a.d > 0);
+    if (!options.length || pkmn.dataset.wild === "true") return done();
+    let menu = document.getElementById('keepMenu');
+    if (!menu) { menu = document.createElement('div'); menu.id = 'keepMenu'; menu.style.cssText = 'position:fixed; inset:0; z-index:9600; background:rgba(0,0,0,.88); display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; box-sizing:border-box; overflow:auto;'; document.body.appendChild(menu); }
+    const name = pkmn.querySelector('input').value;
+    menu.innerHTML = `<h2 class="menu-title" style="color:white; text-align:center;">${name}: Eine Attacke der alten Form behalten?</h2><div class="switch-grid" id="keepGrid"></div><button class="setup-next" id="keepNone" style="max-width:320px;">Keine behalten</button>`;
+    const close = (atk) => {
+        menu.style.display = 'none';
+        if (atk) {
+            let kept = []; try { kept = JSON.parse(pkmn.dataset.kept || '[]'); } catch (e) {}
+            kept.push(Object.assign({}, atk, { s: 1 }));
+            pkmn.dataset.kept = JSON.stringify(kept);
+            showToast(name + " behält " + atk.n.trim() + "!");
+            if (activeP1 || activeP2) updateArena();
+            enforceAttackLimit([pkmn]);
+        }
+        done();
+    };
+    const grid = menu.querySelector('#keepGrid');
+    options.forEach(a => {
+        const el = document.createElement('div');
+        el.className = 'switch-card'; el.style.setProperty('--side', typeColors[a.t] || '#888');
+        el.innerHTML = `<div class="sw-info"><div class="fs-name-row"><b class="sw-name">${a.n.trim().replace(/\s*\((?:\d+x|-\d+|\+\d+ Crit)\)\s*$/, '')}</b></div><div class="fs-hp-text"><span style="opacity:.8;">${a.t}</span> · <b>${a.d}</b></div></div>`;
+        el.onclick = () => close(a);
+        grid.appendChild(el);
+    });
+    menu.querySelector('#keepNone').onclick = () => close(null);
+    menu.style.display = 'flex';
+}
+
 function finishEvolution() {
     evoBusy = false;
     const todo = afterEvolution; afterEvolution = [];
@@ -4409,6 +4445,7 @@ function finishEvolution() {
 
 // Hilfsfunktion: Führt die eigentliche Entwicklung aus und zeigt die Animation
 function performEvolution(nextName, pkmn) {
+    const oldAtks = getVisibleAtks(pkmn); // Attacken der alten Form (zur Auswahl nach der Entwicklung)
     const oldName = pkmn.querySelector('input').value;
     const oldIcon = pkmn.querySelector('.pkmn-icon-small').src;
     const nd = pokemonDB[nextName];
@@ -4416,6 +4453,8 @@ function performEvolution(nextName, pkmn) {
     pkmn.querySelector('.pkmn-icon-small').src = nd.icon;
     pkmn.dataset.kat = nd.kat;
     pkmn.removeAttribute('data-forgot');
+    pkmn.removeAttribute('data-kept');
+    pkmn._oldAtks = oldAtks;
     pkmn.dataset.stage = "1";
     pkmn.dataset.wins = "0";
     // Fehlende KP bleiben erhalten (wie bei den Stufenaufstiegen), mindestens 1 KP
@@ -4499,7 +4538,7 @@ function showEvolutionAnimation(oldName, oldIcon, newName, newIcon, pkmn) {
         overlay.remove();
         if (music && music === currentTrack && soundOn) music.play().catch(() => {});
         if (activeP1 || activeP2) updateArena();
-        finishEvolution();
+        offerKeepAttack(pkmn, finishEvolution);
     };
 }
 
@@ -4636,6 +4675,7 @@ function closeBattle() {
                     poisoned: card.dataset.poisoned,
                     tm: card.dataset.tm || "",
                     forgot: card.dataset.forgot || "",
+                    kept: card.dataset.kept || "",
                     icon: card.querySelector('.pkmn-icon-small').src
                 }))
             }))
@@ -4664,6 +4704,7 @@ function closeBattle() {
                 card.dataset.poisoned = data.poisoned || "false";
                 if (data.tm) card.dataset.tm = data.tm;
                 if (data.forgot) card.dataset.forgot = data.forgot;
+                if (data.kept) card.dataset.kept = data.kept;
                 card.querySelector('.pkmn-icon-small').src = data.icon;
                 card.querySelector('.stage-tag').innerText = "S" + data.stage;
                 const winsNeeded = getWinsNeeded(data.name, parseInt(data.stage)) || 2;
